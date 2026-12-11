@@ -6,14 +6,29 @@ from domain import loggers as loggers_module
 from runtime.errors import BusinessError
 
 
-def derive(conn, caretaker, start, stop, active, cabinets, loggers):
+SLOT_SECONDS = 600
+
+
+def derive(conn, caretaker, start, stop, active, cabinets, loggers, closed_at=None):
     try:
         start_at, stop_at = datetime.fromisoformat(start),datetime.fromisoformat(stop)
         if start_at.utcoffset() is None or stop_at.utcoffset() is None or not 0 < (stop_at-start_at).total_seconds() <= 7*86400:
             raise ValueError('loan interval')
+        first_at, last_at = int(start_at.timestamp()), int(stop_at.timestamp())
+        if (last_at - first_at) % SLOT_SECONDS != 0:
+            raise ValueError('slot alignment')
+        closing = None
+        if closed_at is not None:
+            closed = datetime.fromisoformat(closed_at)
+            if closed.utcoffset() is None:
+                raise ValueError('closing timezone')
+            closing = int(closed.timestamp())
+            if not first_at <= closing <= last_at or (closing - first_at) % SLOT_SECONDS != 0:
+                raise ValueError('closing boundary')
     except ValueError:
-        raise BusinessError('Logger loan needs an ordered zoned interval at most one week',code='domain_rejection') from None
-    return {'first_at':int(start_at.timestamp()),'last_at':int(stop_at.timestamp()),'loan_state':'current' if active else 'returned'}
+        raise BusinessError('Logger loan needs an ordered zoned interval aligned to ten-minute slots',code='domain_rejection') from None
+    return {'first_at':first_at,'last_at':last_at,'closed_at':closing,
+            'loan_state':'current' if active else 'returned'}
 
 
 def current(conn, reference):
@@ -50,13 +65,14 @@ def apply(conn, body, role):
     start = require_text(body, 'start')
     stop = require_text(body, 'stop')
     active = require_bool(body, 'active')
+    closed_at = require_text(body, 'closed_at', limit=32) if 'closed_at' in body else None
     cabinets = cabinets_module.read_live(conn, require_text(body, 'cabinets', limit=80))
     if cabinets is None:
         raise BusinessError("Unavailable cabinets reference", code="stale_reference")
     loggers = loggers_module.read_live(conn, require_text(body, 'loggers', limit=80))
     if loggers is None:
         raise BusinessError("Unavailable loggers reference", code="stale_reference")
-    outcome = derive(conn, caretaker, start, stop, active, cabinets, loggers)
+    outcome = derive(conn, caretaker, start, stop, active, cabinets, loggers, closed_at)
     record = {
         'caretaker': caretaker,
         'start': start,
@@ -74,7 +90,7 @@ def apply(conn, body, role):
 
 def save(conn, reference, revision, withdrawn, source, prior, record):
     conn.execute(
-        "INSERT INTO loans_revisions (ref, revision, withdrawn, source, prior, caretaker, start, stop, active, first_at, last_at, loan_state, cabinets_ref, cabinets_revision, loggers_ref, loggers_revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO loans_revisions (ref, revision, withdrawn, source, prior, caretaker, start, stop, active, first_at, last_at, closed_at, loan_state, cabinets_ref, cabinets_revision, loggers_ref, loggers_revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (reference, revision, withdrawn, source, prior, *(record[k] for k in (
             'caretaker',
             'start',
@@ -82,6 +98,7 @@ def save(conn, reference, revision, withdrawn, source, prior, record):
             'active',
             'first_at',
             'last_at',
+            'closed_at',
             'loan_state',
             'cabinets_ref',
             'cabinets_revision',

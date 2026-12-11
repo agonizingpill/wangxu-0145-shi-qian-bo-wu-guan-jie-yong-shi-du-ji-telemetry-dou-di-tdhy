@@ -40,3 +40,15 @@ python3 -m app call read-cabinet-humidity --body '{"roster": "preservation-jade"
 ```
 
 确认数据的在线传播时，查询 `inspect-rh` 可读取持久化回执。
+
+## 保管费结费
+
+借展柜按十分钟一格结保管费：每格只认十个整分读数的平均湿度，54% 及以下照收（白天 2 元、夜里 6 元），超过免收；半分钟多报读数不参与平均。跨闭馆的断测对先暂收低价格的白天格、夜里格免收，读数补齐后再按实测多退少补。
+
+```sh
+python3 -m app call post-storage-bill --body '{"loan": "loan-bill"}' --role operator
+python3 -m app call settle-storage-bill --body '{"loan": "loan-bill"}' --role operator --request-key settle-1
+python3 -m app call inspect-storage-bill --body '{"loan": "loan-bill"}'
+```
+
+结费口径、断测暂收规则与幂等保证见 [保管费结费](docs/billing.md)。

@@ -1,5 +1,5 @@
 """CLI and HTTP command table for 湿签 · 博物馆借用湿度计遥测兜底."""
-from domain import cabinets, loggers, loans, schemas, rosters
+from domain import billing, cabinets, loggers, loans, schemas, rosters
 
 ALL = ("viewer", "operator", "admin")
 TEAM = ("operator", "admin")
@@ -68,3 +68,9 @@ NO_REPLAY = NO_REPLAY | {'read-cabinet-humidity'}
 
 OPERATIONS['record-humidity-sample'] = (humidity_features.ingest, TEAM)
 NO_REPLAY = NO_REPLAY | {'record-humidity-sample'}
+
+
+OPERATIONS['post-storage-bill'] = (billing.post_storage_bill, TEAM)
+OPERATIONS['settle-storage-bill'] = (billing.settle_storage_bill, TEAM)
+OPERATIONS['inspect-storage-bill'] = (billing.inspect_storage_bill, ALL)
+NO_REPLAY = NO_REPLAY | {'inspect-storage-bill'}
