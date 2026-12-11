@@ -1,0 +1,41 @@
+{
+  "cabinets": {
+    "ref": "cabinet-jade",
+    "room": "临江一厅",
+    "material": "漆木",
+    "floor_rh": 45,
+    "ceil_rh": 57,
+    "isolated": true
+  },
+  "loggers": {
+    "ref": "logger-09",
+    "serial": "RH-M-09",
+    "protocol": 2,
+    "scale_bp": 10000,
+    "offset_bp": 50
+  },
+  "loans": {
+    "ref": "loan-jade",
+    "caretaker": "临江藏品组",
+    "start": "2026-12-10T09:00:00+08:00",
+    "stop": "2026-12-11T09:00:00+08:00",
+    "active": true,
+    "cabinets": "cabinet-jade",
+    "loggers": "logger-09"
+  },
+  "schemas": {
+    "ref": "contract-jade",
+    "request_version": 2,
+    "expiry_minutes": 30,
+    "quorum": 2,
+    "loans": "loan-jade"
+  },
+  "rosters": {
+    "ref": "preservation-jade",
+    "reviewer": "古材组",
+    "alternate_rh": 55,
+    "max_disagreement_bp": 450,
+    "schemas": "contract-jade",
+    "cabinets": "cabinet-jade"
+  }
+}
